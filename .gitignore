@@ -4,6 +4,16 @@
 runs/
 secret.key
 weights/*.pt
+weights/*.onnx
+weights/*.enc
+weights/**/*.bin
+weights/**/*.param
+*.mp4
+
+# C++ BUILD FILES
+build/
+*.so
+*.egg-info/
 
 #PYTHON CACHE AND IDE FILES
 __pycache__/
