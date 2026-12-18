@@ -1,5 +1,5 @@
 from cryptography.fernet import Fernet
-from model_encryption.byte_operator import ByteOperator
+from nn_model_encryption.byte_operator import ByteOperator
 import os
 
 def create_encrypted_model():

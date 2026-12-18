@@ -1,8 +1,9 @@
 import os
 from app.services.detector_service import YOLOInferenceService
+from app.services.database_service import DatabaseService
 from app.utils.image_processor import ImageProcessor
-from app.routers.detect import DetectionController
-from model_encryption.security import ModelSecurity
+from app.routers.detection_controller import DetectionController
+from nn_model_encryption.security import ModelSecurity
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -41,7 +42,7 @@ class AppBuilder:
     def _setup_dependencies(self):
         # Спочатку створюємо базові сервіси (робота з моделлю та зображеннями),
         # а потім передаємо їх у контролер
-        self.detection_controller = DetectionController(YOLOInferenceService(), ImageProcessor())
+        self.detection_controller = DetectionController(YOLOInferenceService(), ImageProcessor(), DatabaseService())
 
     def _setup_routes(self):
         # Підключаємо маршрути з нашого контролера
@@ -86,6 +87,7 @@ class AppBuilder:
         (self.detection_controller.
          detector.load_model(clean_model, self.default_model)
          )
+        self.detection_controller.db_service.init_models()
         app.state.current_active_model = self.default_model # type: ignore
         yield
 

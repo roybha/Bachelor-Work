@@ -1,10 +1,9 @@
-import os
 import time
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from app.services.database_service import DatabaseService
 from app.services.detector_interface import IDetector
 from app.utils.image_processor import ImageProcessor
 from app.schemas.response import DetectionResponse
-
 
 class DetectionController:
     """
@@ -12,11 +11,13 @@ class DetectionController:
         Використовуємо впроваджені залежності (detector та image_processor),
         щоб не створювати їх всередині методів.
     """
-    def __init__(self, detector: IDetector, image_processor: ImageProcessor):
+    def __init__(self, detector: IDetector, image_processor: ImageProcessor, db_service: DatabaseService):
         # Контролер приймає залежності через конструктор
         self.detector = detector
         self.image_processor = image_processor
+        self.db_service = db_service
         self.router = APIRouter(prefix="/detect", tags=["Detection"])
+        self.session = None
 
         # Реєструємо маршрути при створенні об'єкта
         self._register_routes()
@@ -42,6 +43,9 @@ class DetectionController:
         # 3. Виконуємо інференс і заміряємо час виконання
         start_time = time.time()
         detections = self.detector.predict(image, conf=confidence)
+
+        if detections:
+            self.db_service.write_detections(detections,camera_id=1)
         inference_time = round((time.time() - start_time) * 1000, 2)
 
         # 4. Малюємо рамки на картинці та перетворюємо її в base64 для відправки назад
