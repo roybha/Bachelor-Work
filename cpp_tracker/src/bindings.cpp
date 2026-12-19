@@ -5,6 +5,7 @@
 #include <pybind11/stl.h>
 #include <stdexcept>
 #include <vector>
+#include "assignment.hpp"
 #include "box.hpp"
 #include "tracker.hpp"
 
@@ -74,6 +75,8 @@ private:
 PYBIND11_MODULE(mytracker, m) {
     m.doc() = "Простий трекер об'єктів";
     m.def("iou", &py_iou, "IoU двох рамок");
+    m.def("solve_assignment", &solve_assignment, py::arg("cost"), py::arg("max_cost"),
+          "Підбір пар з мінімальною сумою цін (угорський алгоритм)");
 
     py::class_<PyTracker>(m, "Tracker")
         .def(py::init<float, int>(), py::arg("iou_thresh") = 0.3f,
