@@ -17,6 +17,7 @@ build/
 
 #PYTHON CACHE AND IDE FILES
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *$py.class
 .idea/

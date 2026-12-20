@@ -2,3 +2,7 @@ fastapi
 uvicorn
 python-multipart
 ultralytics
+pybind11
+numpy
+setuptools
+pytest
