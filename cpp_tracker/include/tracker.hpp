@@ -3,6 +3,7 @@
 
 #include <vector>
 #include "box.hpp"
+#include "kalman.hpp"
 
 // Те, що повертає детектор YOLO для одного об'єкта на кадрі
 struct Detection {
@@ -14,10 +15,12 @@ struct Detection {
 // Один відстежуваний об'єкт
 struct Track {
     int id; // номер, що не міняєтсья, допоки трек живе
-    Box box; // остання відома рамка
+    BoxKalman kf; // остання відома рамка
     float score;
     int cls;
     int missed; // скільки кадрів поспіль для цього треку не було детекції
+
+    Box box() const { return kf.box(); }  // поточна оцінка рамки
 };
 
 class Tracker {

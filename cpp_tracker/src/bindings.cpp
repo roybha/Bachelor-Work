@@ -52,10 +52,11 @@ py::array_t<float> tracks_to_array(const std::vector<Track>& tracks) {
     for (size_t i = 0; i < tracks.size(); i++){
         const Track& t = tracks[i];
         r(i, 0) = (float)t.id;
-        r(i, 1) = t.box.x1;
-        r(i, 2) = t.box.y1;
-        r(i, 3) = t.box.x2;
-        r(i, 4) = t.box.y2;
+        Box b = t.box();
+        r(i, 1) = b.x1;
+        r(i, 2) = b.y1;
+        r(i, 3) = b.x2;
+        r(i, 4) = b.y2;
         r(i, 5) = t.score;
         r(i, 6) = (float)t.cls;
     }
