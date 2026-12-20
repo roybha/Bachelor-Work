@@ -73,14 +73,7 @@ std::vector<Track> Tracker::update(const std::vector<Detection>& dets) {
     frame_++;
 
     // 1. Прогноз руху: кожен трек "переміщуємо" туди, де він має бути.
-    //    (Для загублених треків висота не змінюється, бо ми не знаємо, чи вона
-    //    росте, чи зменшується.)
-    for (size_t i = 0; i < tracks_.size(); i++) {
-        if (tracks_[i].state != TRACKED) {
-            tracks_[i].kf.h.vel = 0.0;
-        }
-        tracks_[i].kf.predict();
-    }
+    predict_all_tracks();
 
     // 2. Розділяємо детекції на впевнені (high) і слабкі (low).
     //    Зовсім слабкі (score <= low_thresh_) відкидаємо.
@@ -158,8 +151,44 @@ std::vector<Track> Tracker::update(const std::vector<Detection>& dets) {
         }
     }
 
-    // 8. Видаляємо загублені треки, які чекали довше за buffer_ кадрів, і
-    //    всі позначені як REMOVED.
+    // 8. Видаляємо загублені треки
+    remove_old_tracks();
+
+    // 9. На вихід віддаємо підтверджені треки, які знайшли детекцію зараз.
+    return confirmed_tracks();
+}
+
+// Кадр без детекції: тільки прогноз руху.
+std::vector<Track> Tracker::predict() {
+    frame_++;
+    predict_all_tracks();
+    remove_old_tracks();
+    return confirmed_tracks();
+}
+
+void Tracker::reset() {
+    tracks_.clear();
+    frame_ = 0;
+    next_id_ = 1;
+}
+
+// спільні кроки
+
+// Кожен трек "переміщуємо" туди, де він має бути на цьому кадрі.
+// (Для загублених треків висота не змінюється, бо ми не знаємо, чи вона
+// росте, чи зменшується.)
+void Tracker::predict_all_tracks() {
+    for (size_t i = 0; i < tracks_.size(); i++) {
+        if (tracks_[i].state != TRACKED) {
+            tracks_[i].kf.h.vel = 0.0;
+        }
+        tracks_[i].kf.predict();
+    }
+}
+
+// Видаляємо загублені треки, які чекали довше за buffer_ кадрів,
+// і всі позначені як REMOVED.
+void Tracker::remove_old_tracks() {
     std::vector<Track> alive;
     for (size_t i = 0; i < tracks_.size(); i++) {
         Track& track = tracks_[i];
@@ -171,8 +200,10 @@ std::vector<Track> Tracker::update(const std::vector<Detection>& dets) {
         }
     }
     tracks_ = alive;
+}
 
-    // 9. На вихід віддаємо підтверджені треки, які знайшли детекцію зараз.
+// Підтверджені треки, які зараз активні (не загублені).
+std::vector<Track> Tracker::confirmed_tracks() const {
     std::vector<Track> result;
     for (size_t i = 0; i < tracks_.size(); i++) {
         if (tracks_[i].state == TRACKED && tracks_[i].confirmed) {

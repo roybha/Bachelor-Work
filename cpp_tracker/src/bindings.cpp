@@ -70,6 +70,10 @@ public:
     py::array_t<float> update(FloatArray dets) {
         return tracks_to_array(tracker_.update(array_to_detections(dets)));
     }
+    // Кадр без детектора
+    py::array_t<float> predict() { return tracks_to_array(tracker_.predict()); }
+
+    void reset() { tracker_.reset(); }
 private:
     Tracker tracker_;
 };
@@ -84,5 +88,7 @@ PYBIND11_MODULE(mytracker, m) {
          .def(py::init<float, float, float, int>(), py::arg("high_thresh") = 0.5f,
              py::arg("low_thresh") = 0.1f, py::arg("match_dist") = 0.8f,
              py::arg("buffer") = 30)
-        .def("update", &PyTracker::update, py::arg("dets"));
+        .def("update", &PyTracker::update, py::arg("dets"))
+        .def("predict", &PyTracker::predict)
+        .def("reset", &PyTracker::reset);
 }

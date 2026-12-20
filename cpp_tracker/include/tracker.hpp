@@ -44,7 +44,18 @@ public:
     // Обробляє один кадр. вертає треки, де знайдена детекція на цьому кадрі
     std::vector<Track> update(const std::vector<Detection>& dets);
 
+    // Кадр, на якому детектор НЕ запускався (пропуск кадрів): треки просто
+    // "їдуть" далі за прогнозом фільтра Калмана.
+    std::vector<Track> predict();
+
+    // Забути всі треки і почати нумерацію з 1 (наприклад, для нового відео).
+    void reset();
+
+
 private:
+    void predict_all_tracks();
+    void remove_old_tracks();
+    std::vector<Track> confirmed_tracks() const;
     void start_track(const Detection& det);
     void apply_detection(Track& track, const Detection& det);
     std::vector<Track> tracks_; // усі "живі" треки
