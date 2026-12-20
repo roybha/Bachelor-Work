@@ -65,7 +65,8 @@ py::array_t<float> tracks_to_array(const std::vector<Track>& tracks) {
 // Обгортка, що приймає і вертає масиви numpy
 class PyTracker {
 public:
-    PyTracker(float iou_thresh, int max_missed) : tracker_(iou_thresh, max_missed) {}
+    PyTracker(float high_thresh, float low_thresh, float match_dist, int buffer)
+        : tracker_(high_thresh, low_thresh, match_dist, buffer) {}
     py::array_t<float> update(FloatArray dets) {
         return tracks_to_array(tracker_.update(array_to_detections(dets)));
     }
@@ -80,7 +81,8 @@ PYBIND11_MODULE(mytracker, m) {
           "Підбір пар з мінімальною сумою цін (угорський алгоритм)");
 
     py::class_<PyTracker>(m, "Tracker")
-        .def(py::init<float, int>(), py::arg("iou_thresh") = 0.3f,
-             py::arg("max_missed") = 30)
+         .def(py::init<float, float, float, int>(), py::arg("high_thresh") = 0.5f,
+             py::arg("low_thresh") = 0.1f, py::arg("match_dist") = 0.8f,
+             py::arg("buffer") = 30)
         .def("update", &PyTracker::update, py::arg("dets"));
 }

@@ -12,29 +12,46 @@ struct Detection {
     int cls; // номер класу від 0 до 3
 };
 
+// Стан треку
+enum TrackState {
+    TRACKED,  // трек знайшов детекцію на останньому кадрі
+    LOST,     // трек тимчасово загубився, чекаємо, чи з'явиться знову
+    REMOVED   // трек видалено
+};
+
 // Один відстежуваний об'єкт
 struct Track {
     int id; // номер, що не міняєтсья, допоки трек живе
     BoxKalman kf; // остання відома рамка
+    TrackState state;
+    bool confirmed;   // true, якщо трек вже показуємо на виході (див. update)
     float score;
     int cls;
-    int missed; // скільки кадрів поспіль для цього треку не було детекції
+    int last_frame;   // номер кадру, на якому трек востаннє знайшов детекцію
 
     Box box() const { return kf.box(); }  // поточна оцінка рамки
 };
 
 class Tracker {
 public:
-    // iou_thresh: мінімальний IoU, щоб вважати, що це той самий об'єкт
-    // max_missed: через скільки кадрів без детекції трек видаляється
-    Tracker(float iou_thresh = 0.3f, int max_missed = 30);
+    // high_thresh: детекції з score >= high_thresh вважаємо "впевненими"
+    // low_thresh:  детекції з score <= low_thresh відкидаємо зовсім
+    // match_dist:  межа "відстані" (1 - IoU * score) для першого зіставлення
+    // buffer:      скільки кадрів загублений трек чекає на відновлення
+    Tracker(float high_thresh = 0.5f, float low_thresh = 0.1f,
+            float match_dist = 0.8f, int buffer = 30);
 
     // Обробляє один кадр. вертає треки, де знайдена детекція на цьому кадрі
     std::vector<Track> update(const std::vector<Detection>& dets);
 
 private:
+    void start_track(const Detection& det);
+    void apply_detection(Track& track, const Detection& det);
     std::vector<Track> tracks_; // усі "живі" треки
+    int frame_;                  // номер поточного кадру
     int next_id_; // номер, що отримає наступний трек
-    float iou_thresh_;
-    int max_missed_;
+    float high_thresh_;
+    float low_thresh_;
+    float match_dist_;
+    int buffer_;
 };
