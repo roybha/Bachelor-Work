@@ -3,19 +3,21 @@
 .venv/
 runs/
 secret.key
-weights/*.pt
-weights/*.onnx
-weights/*.enc
+*.pt
+*.onnx
+*.enc
 weights/**/*.bin
 weights/**/*.param
 *.mp4
+results*.csv
 
 # C++ BUILD FILES
 build/
 *.so
+*.pyd
 *.egg-info/
 
-#PYTHON CACHE AND IDE FILES
+# PYTHON CACHE AND IDE FILES
 __pycache__/
 .pytest_cache/
 *.py[cod]

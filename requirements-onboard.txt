@@ -1,0 +1,8 @@
+numpy
+opencv-python-headless
+onnxruntime
+cryptography
+pytest
+# лише на ПК/Colab для експорту (на Pi не потрібні):
+# ultralytics
+# onnx
