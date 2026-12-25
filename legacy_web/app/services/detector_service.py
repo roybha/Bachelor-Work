@@ -1,7 +1,7 @@
 import io, os, tempfile
 from ultralytics import YOLO
-from app.utils.logger import logger
-from app.services.detector_interface import IDetector
+from legacy_web.app.utils.logger import logger
+from legacy_web.app.services.detector_interface import IDetector
 from PIL.Image import Image
 from typing import List, Dict, Any
 

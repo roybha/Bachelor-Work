@@ -1,9 +1,9 @@
 import os
-from app.services.detector_service import YOLOInferenceService
-from app.services.database_service import DatabaseService
-from app.utils.image_processor import ImageProcessor
-from app.routers.detection_controller import DetectionController
-from nn_model_encryption.security import ModelSecurity
+from legacy_web.app.services.detector_service import YOLOInferenceService
+from legacy_web.app.services.database_service import DatabaseService
+from legacy_web.app.utils.image_processor import ImageProcessor
+from legacy_web.app.routers.detection_controller import DetectionController
+from legacy_web.nn_model_encryption.security import ModelSecurity
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +25,7 @@ class AppBuilder:
             lifespan=self.app_lifespan
         )
         # Використовуємо Jinja2 для рендеру базових HTML-сторінок
-        self.templates = Jinja2Templates(directory="templates")
+        self.templates = Jinja2Templates(directory="legacy_web/templates")
 
         # Викликаємо методи налаштування
 
@@ -76,7 +76,7 @@ class AppBuilder:
 
     def _setup_statics(self):
         # Вказуємо статичні (css/js)
-        self.app.mount("/static", StaticFiles(directory="static"), name="static")
+        self.app.mount("/static", StaticFiles(directory="legacy_web/static"), name="static")
 
     def get_app(self) -> FastAPI:
         return self.app

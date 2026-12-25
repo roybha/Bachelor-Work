@@ -9,6 +9,8 @@ secret.key
 weights/**/*.bin
 weights/**/*.param
 *.mp4
+outputs/
+output/
 results*.csv
 
 # C++ BUILD FILES

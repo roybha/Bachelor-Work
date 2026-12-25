@@ -1,7 +1,7 @@
 from sqlalchemy import select
 # Імпортуємо наш готовий двигун та креслення таблиць
-from app.services.database_service import DatabaseService
-from app.models.db_models import Camera, ObjectClass
+from legacy_web.app.services.database_service import DatabaseService
+from legacy_web.app.models.db_models import Camera, ObjectClass
 
 
 def seed_database():

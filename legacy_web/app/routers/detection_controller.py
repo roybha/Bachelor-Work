@@ -1,9 +1,9 @@
 import time
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from app.services.database_service import DatabaseService
-from app.services.detector_interface import IDetector
-from app.utils.image_processor import ImageProcessor
-from app.schemas.response import DetectionResponse
+from fastapi import APIRouter, UploadFile, File, Form
+from legacy_web.app.services.database_service import DatabaseService
+from legacy_web.app.services.detector_interface import IDetector
+from legacy_web.app.utils.image_processor import ImageProcessor
+from legacy_web.app.schemas.response import DetectionResponse
 
 class DetectionController:
     """

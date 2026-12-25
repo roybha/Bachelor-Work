@@ -1,7 +1,7 @@
-from app.utils.logger import logger
+from legacy_web.app.utils.logger import logger
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
-from app.models.db_models import Base, ObjectClass, Detection
+from legacy_web.app.models.db_models import Base, ObjectClass, Detection
 
 
 class  DatabaseService:
