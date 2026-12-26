@@ -74,6 +74,7 @@ public:
     py::array_t<float> predict() { return tracks_to_array(tracker_.predict()); }
 
     void reset() { tracker_.reset(); }
+    PyTracker copy() const {return *this;}
 private:
     Tracker tracker_;
 };
@@ -90,5 +91,8 @@ PYBIND11_MODULE(mytracker, m) {
              py::arg("buffer") = 30)
         .def("update", &PyTracker::update, py::arg("dets"))
         .def("predict", &PyTracker::predict)
-        .def("reset", &PyTracker::reset);
+        .def("reset", &PyTracker::reset)
+        .def("copy", &PyTracker::copy, "Незалежна копія трекера з усім станом")
+        .def("__copy__", &PyTracker::copy)
+        .def("__deepcopy__", [](const PyTracker& t, py::dict) { return t; });
 }

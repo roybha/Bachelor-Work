@@ -60,3 +60,11 @@ def test_record_has_lag_fields():
 def test_invalid_detect_every_n():
     with pytest.raises(ValueError):
         run_sync(frames(3), FakeDetector(), CppTracker(), detect_every_n=0)
+
+def test_cpp_tracker_wrapper_copy_is_independent():
+    tracker = CppTracker()
+    det = np.array([[10, 10, 60, 60, 0.9, 1]], dtype=np.float32)
+    tracker.update(det)
+    clone = tracker.copy()
+    clone.update(np.array([[300, 300, 360, 360, 0.9, 1]], dtype=np.float32))
+    assert len(tracker.predict()) == 1
