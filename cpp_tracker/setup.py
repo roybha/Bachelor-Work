@@ -8,7 +8,7 @@ import sys
 from pybind11.setup_helpers import Pybind11Extension, build_ext
 from setuptools import setup
 
-extra_compile_args = ["/O2"] if sys.platform == "win32" else ["-03"]
+extra_compile_args = ["/O2"] if sys.platform == "win32" else ["-O3"]
 sources = sorted(glob.glob("src/*.cpp"))
 
 ext = Pybind11Extension(
