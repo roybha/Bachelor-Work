@@ -3,6 +3,7 @@ opencv-python-headless
 onnxruntime
 cryptography
 pytest
+pyyaml
 # лише на ПК/Colab для експорту (на Pi не потрібні):
 # ultralytics
 # onnx
