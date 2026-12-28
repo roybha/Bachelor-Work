@@ -1,0 +1,5 @@
+# Додаткові пакети для ПК: експорт моделей, квантування, порівняння.
+# На Raspberry Pi вони не потрібні, там достатньо requirements-onboard.txt.
+-r requirements-onboard.txt
+ultralytics
+onnx
