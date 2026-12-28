@@ -5,9 +5,11 @@
   python benchmarks/export_models.py weights/yolo11n_best.pt --encrypt secret.key
 """
 import argparse
+import sys
 from pathlib import Path
 from ultralytics import YOLO
-from cryptography.fernet import Fernet
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from onboard.security.model_loader import encrypt_file
 
 def main():
     ap = argparse.ArgumentParser()
@@ -21,10 +23,7 @@ def main():
 
     print("ONNX: ", onnx_path)
     if a.encrypt:
-        key = Path(a.encrypt).read_bytes().strip()
-        enc = onnx_path.with_suffix(".onnx.enc")
-        enc.write_bytes(Fernet(key).encrypt(onnx_path.read_bytes()))
-        print("Зашифровано")
+        print("Зашифровано: ", encrypt_file(onnx_path, a.encrypt))
 
 if __name__ == "__main__":
     main()
