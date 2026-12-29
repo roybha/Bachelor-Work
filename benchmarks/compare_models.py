@@ -14,18 +14,15 @@
 
 Приклад:
   python benchmarks/compare_models.py weights/yolo11n.onnx weights/yolo11n_int8.onnx --video clip1.mp4
+  python benchmarks/compare_models.py weights/yolo11n.onnx weights/yolo11n_ncnn_model --video clip1.mp4
   python benchmarks/compare_models.py weights/yolo11n.onnx weights/yolo11n_int8.onnx.enc --key secret.key --video clip1.mp4 --max-frames 200
 """
 
 import argparse
 import sys
-import numpy as np
 from pathlib import Path
+import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from onboard.detectors.onnx_service import OnnxDetector
-from onboard.security.model_loader import load_model_bytes
-from onboard.sources.video_file import VideoFileSource
-
 
 def iou_matrix(a, b):
     """IoU між усіма парами рамок із a (N, 4+) та b (M, 4+). Повертає масив (N, M)."""
@@ -117,9 +114,11 @@ def format_report(name_ref, name_test, r):
     ])
 
 def main():
+    from onboard.detectors.factory import create_detector
+    from onboard.sources.video_file import VideoFileSource
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("reference", help="еталонна модель")
+    ap.add_argument("reference", help="еталонна модель (файл .onnx, .onnx.enc або папка NCNN)")
     ap.add_argument("model", help="модель, яку порівнюємо з еталоном")
     ap.add_argument("--key", default=None, help="ключ, якщо одна з моделей зашифрована")
     ap.add_argument("--video", required=True)
@@ -133,8 +132,7 @@ def main():
     frames = list(VideoFileSource(a.video, max_frames=a.max_frames).frames())
     results = []
     for path in (a.reference, a.model):
-        det = OnnxDetector(load_model_bytes(path, a.key), imgsz=a.imgsz,
-                           conf=a.conf, threads=a.threads)
+        det = create_detector(path, a.key, imgsz=a.imgsz, conf=a.conf, threads=a.threads)
         results.append(collect(det, frames))
         print(f"{path}: inference {np.mean(results[-1][1]):.1f} мс")
     print(format_report(a.reference, a.model, compare(results[0][0], results[1][0], a.iou)))

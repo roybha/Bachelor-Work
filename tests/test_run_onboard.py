@@ -102,3 +102,72 @@ def test_zero_values_from_command_line_are_not_ignored(tmp_path):
     assert cfg["pipeline"]["detect_every_n"] == 0
     with pytest.raises(ValueError, match="detect_every_n"):
         check_config(cfg)
+
+#  формат моделі: ONNX або NCNN
+def test_default_config_uses_auto_backend():
+    assert load_config(ROOT / "configs" / "default.yaml")["model"]["backend"] == "auto"
+
+def test_check_config_rejects_unknown_backend(tmp_path):
+    cfg = config_for(tmp_path)
+    cfg["model"]["backend"] = "tensorrt"
+    with pytest.raises(ValueError, match="backend"):
+        check_config(cfg)
+
+def test_check_config_backend_must_match_model_path(tmp_path):
+    cfg = config_for(tmp_path)
+    cfg["model"]["backend"] = "ncnn"                 # а path вказує на файл .onnx
+    with pytest.raises(ValueError, match="backend"):
+        check_config(cfg)
+
+def test_check_config_accepts_ncnn_folder(tmp_path):
+    cfg = config_for(tmp_path)
+    folder = tmp_path / "m_ncnn_model"
+    folder.mkdir()
+    (folder / "model.ncnn.param").write_text("x")
+    (folder / "model.ncnn.bin").write_bytes(b"x")
+    cfg["model"]["path"] = str(folder)
+    check_config(cfg)
+
+def test_check_config_reports_missing_ncnn_files(tmp_path):
+    cfg = config_for(tmp_path)
+    folder = tmp_path / "m_ncnn_model"
+    folder.mkdir()
+    (folder / "model.ncnn.param").write_text("x")
+    cfg["model"]["path"] = str(folder)
+    with pytest.raises(ValueError, match="model.ncnn.bin"):
+        check_config(cfg)
+
+def test_check_config_encrypted_ncnn_folder_needs_key(tmp_path):
+    cfg = config_for(tmp_path)
+    folder = tmp_path / "m_ncnn_model_enc"
+    folder.mkdir()
+    (folder / "model.ncnn.param.enc").write_bytes(b"x")
+    (folder / "model.ncnn.bin.enc").write_bytes(b"x")
+    cfg["model"].update(path=str(folder), key=str(tmp_path / "no.key"))
+    with pytest.raises(ValueError, match="ключ"):
+        check_config(cfg)
+
+def test_check_config_missing_model_path_is_reported_once(tmp_path):
+    cfg = config_for(tmp_path)
+    cfg["model"]["path"] = str(tmp_path / "немає.onnx")
+    with pytest.raises(ValueError) as error:
+        check_config(cfg)
+    assert str(error.value).count("немає.onnx") == 1
+
+def test_class_names_prefer_names_from_model():
+    from onboard.run_onboard import class_names
+    class WithNames:
+        names = ["a", "b"]
+    assert class_names(WithNames(), ["x"]) == ["a", "b"]
+    assert class_names(FakeDetector(), ["x", "y"]) == ["x", "y"]     # у фальшивого детектора назв немає
+
+def test_run_with_real_ncnn_model_through_config(tmp_path):
+    pytest.importorskip("ncnn")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from ncnn_tiny_model import write_tiny_ncnn
+    cfg = config_for(tmp_path, mode="sync", detect_every_n=2)
+    cfg["model"].update(path=str(write_tiny_ncnn(tmp_path / "t_ncnn_model")), imgsz=16, warmup=1)
+    check_config(cfg)
+    summary, records, files = run(cfg)
+    assert summary["frames"] == 20 and len(records) == 20
+    assert Path(files["video"]).stat().st_size > 0

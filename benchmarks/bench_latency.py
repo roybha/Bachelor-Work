@@ -4,6 +4,8 @@
 python benchmarks/bench_latency.py --model weights/yolo11n.onnx --video clip.mp4 \
       --strides 1 2 4 --max-frames 300 --out results.csv
 Для .enc моделі додаємо --key secret.key
+Для NCNN замість файлу вказується папка моделі:
+python benchmarks/bench_latency.py --model weights/yolo11n_ncnn_model --video clip.mp4
 """
 
 import argparse
@@ -12,9 +14,8 @@ import sys
 import numpy as np
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from onboard.detectors.onnx_service import OnnxDetector
+from onboard.detectors.factory import create_detector
 from onboard.pipeline import run_sync
-from onboard.security.model_loader import load_model_bytes
 from onboard.sources.video_file import VideoFileSource
 from onboard.trackers.cpp_bytetrack import CppTracker
 
@@ -43,11 +44,13 @@ def main():
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--backend", choices=["auto", "onnx", "ncnn"], default="auto",
+                    help="формат моделі; auto визначає його за шляхом")
     ap.add_argument("--warmup", type=int, default=5)
     args = ap.parse_args()
 
-    model = load_model_bytes(args.model, args.key)
-    detector = OnnxDetector(model,imgsz = args.imgsz, threads = args.threads)
+    detector = create_detector(args.model, args.key, args.backend,
+                               imgsz=args.imgsz, threads=args.threads)
 
     # прогрів: перші запуски повільніші, їх не рахуємо
     first = next(VideoFileSource(args.video, max_frames=1).frames())

@@ -5,8 +5,12 @@ detect(frame) -> (dets, timings)
   dets: numpy (N, 6)  x1, y1, x2, y2, score, cls  (у пікселях вихідного кадру)
   timings: {"preprocess": мс, "inference": мс, "postprocess": мс}
 Формат dets такий самий, як вхід у трекер.
+
+Підготовка кадру і розбір виходу моделі знаходяться в yolo_common.py
+і використовуються також детектором NCNN.
 """
 
+import ast
 import time
 import onnxruntime as ort
 from onboard.detectors.yolo_common import decode, preprocess
@@ -19,9 +23,19 @@ class OnnxDetector:
         self.session = ort.InferenceSession(
             model, opts, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
+        self.names = self._read_names()
         self.imgsz = imgsz
         self.conf = conf
         self.iou = iou
+
+    def _read_names(self):
+        """Назви класів із метаданих ONNX (їх записує ultralytics під час експорту) або None."""
+        try:
+            text = self.session.get_modelmeta().custom_metadata_map["names"]
+            names = ast.literal_eval(text)           # рядок виду {0: 'Artillery', ...}
+            return [names[k] for k in sorted(names)]
+        except (KeyError, ValueError, SyntaxError):
+            return None
 
     def detect(self, frame):
         h, w = frame.shape[:2]

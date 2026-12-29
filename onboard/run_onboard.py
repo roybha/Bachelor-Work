@@ -11,9 +11,7 @@
   python onboard/run_onboard.py --mode async --no-compensate
 """
 
-
 import argparse
-import ast
 import json
 import sys
 import time
@@ -26,9 +24,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from onboard.detectors.onnx_service import OnnxDetector                  # noqa: E402
+from onboard.detectors.factory import create_detector, detect_backend     # noqa: E402
 from onboard.pipeline import iter_async, iter_sync                        # noqa: E402
-from onboard.security.model_loader import load_model_bytes                # noqa: E402
+from onboard.security.model_loader import NCNN_BIN, NCNN_PARAM            # noqa: E402
 from onboard.sinks.local_benchmark import CsvSink, VideoSink, summarize   # noqa: E402
 from onboard.sources.video_file import VideoFileSource                    # noqa: E402
 from onboard.trackers.cpp_bytetrack import CppTracker
@@ -116,10 +114,25 @@ def check_config(cfg, check_files=True):
         problems.append("model.conf і model.iou мають бути в межах [0, 1]")
     if model["threads"] < 1:
         problems.append("model.threads має бути не меншим за 1")
+    path = Path(model["path"])
+    if not check_files or path.exists():       # якщо шляху немає, про це скаже перевірка файлів нижче
+        try:
+            detect_backend(model["path"], model.get("backend", "auto"))
+        except ValueError as error:
+            problems.append(str(error))
     if check_files:
-        if not Path(model["path"]).is_file():
+        key_ok = Path(model.get("key") or "").is_file()
+        if not path.exists():
             problems.append(f"файл моделі не знайдено: {model['path']}")
-        elif str(model["path"]).endswith(".enc") and not Path(model.get("key") or "").is_file():
+        elif path.is_dir():
+            absent = [n for n in (NCNN_PARAM, NCNN_BIN)
+                      if not (path / n).is_file() and not (path / (n + ".enc")).is_file()]
+            encrypted = [n for n in (NCNN_PARAM, NCNN_BIN) if not (path / n).is_file()]
+            if absent:
+                problems.append(f"у папці моделі NCNN немає файлів: {', '.join(absent)}")
+            elif encrypted and not key_ok:
+                problems.append(f"для зашифрованої моделі NCNN потрібен файл ключа, не знайдено: {model.get('key')}")
+        elif str(model["path"]).endswith(".enc") and not key_ok:
             problems.append(f"для .enc потрібен файл ключа, не знайдено: {model.get('key')}")
         if not Path(cfg["source"]["path"]).is_file():
             problems.append(f"відео не знайдено: {cfg['source']['path']}")
@@ -127,12 +140,12 @@ def check_config(cfg, check_files=True):
         raise ValueError("Помилки в параметрах запуску:\n  - " + "\n  - ".join(problems))
 
 def build_detector(cfg):
-    """Завантажує модель і створює детектор."""
+    """Завантажує модель і створює детектор (ONNX або NCNN, залежно від формату моделі)."""
     m = cfg["model"]
-    # Модель розшифровується лише в оперативній пам'яті, на диск вона не записується.
-    model_bytes = load_model_bytes(m["path"], m.get("key"))
-    detector = OnnxDetector(model_bytes, imgsz=m["imgsz"], conf=m["conf"],
-                            iou=m["iou"], threads=m["threads"])
+    # Зашифрована модель розшифровується лише в оперативній пам'яті, на диск вона не записується.
+    detector = create_detector(m["path"], m.get("key"), m.get("backend", "auto"),
+                               imgsz=m["imgsz"], conf=m["conf"], iou=m["iou"],
+                               threads=m["threads"])
     # Кілька пробних запусків на порожньому кадрі. Перший запуск моделі завжди
     # повільніший за наступні, і без цього він спотворив би виміряний час.
     blank = np.zeros((m["imgsz"], m["imgsz"], 3), np.uint8)
@@ -143,15 +156,11 @@ def build_detector(cfg):
 def class_names(detector, fallback):
     """Повертає назви класів.
 
-    Спочатку вони беруться з метаданих ONNX-моделі, а якщо там їх немає,
-    використовується список із конфігурації.
+    Спочатку вони беруться з самої моделі (метадані ONNX або metadata.yaml для NCNN),
+    а якщо там їх немає, використовується список із конфігурації.
     """
-    try:
-        text = detector.session.get_modelmeta().custom_metadata_map["names"]
-        names = ast.literal_eval(text)       # рядок виду {0: 'Artillery', ...}
-        return [names[k] for k in sorted(names)]
-    except (AttributeError, KeyError, ValueError, SyntaxError):
-        return list(fallback)
+    names = getattr(detector, "names", None)
+    return list(names) if names else list(fallback)
 
 def format_summary(s):
     """Формує підсумок запуску у вигляді тексту для виводу в консоль."""
