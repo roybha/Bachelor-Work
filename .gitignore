@@ -8,6 +8,7 @@ secret.key
 *.enc
 weights/**/*.bin
 weights/**/*.param
+*_ncnn_model/
 *.mp4
 outputs/
 output/
