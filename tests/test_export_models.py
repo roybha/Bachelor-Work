@@ -27,6 +27,6 @@ def test_encrypt_with_onnx_is_allowed():
     a = parse_args(["model.pt", "--encrypt", "secret.key"])
     assert a.encrypt == "secret.key"
 
-def test_encrypt_with_ncnn_is_rejected_for_now():
-    with pytest.raises(SystemExit):
-        parse_args(["model.pt", "--format", "ncnn", "--encrypt", "secret.key"])
+def test_encrypt_with_ncnn_is_allowed():
+    a = parse_args(["model.pt", "--format", "onnx", "ncnn", "--encrypt", "secret.key"])
+    assert a.format == ["onnx", "ncnn"] and a.encrypt == "secret.key"

@@ -7,10 +7,12 @@ import sys
 import numpy as np
 import pytest
 from pathlib import Path
+from cryptography.fernet import Fernet
 pytest.importorskip("ncnn")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ncnn_tiny_model import NAMES, SIZE, write_tiny_ncnn
+from onboard.security.model_loader import encrypt_ncnn_dir
 from onboard.detectors.ncnn_service import NcnnDetector
 
 @pytest.fixture()
@@ -80,3 +82,23 @@ def test_many_calls_are_stable(model_dir):
     for _ in range(20):
         again, _ = det.detect(solid((0, 0, 255)))
     assert np.array_equal(first, again)
+
+def test_encrypted_model_gives_same_detections(model_dir, tmp_path):
+    key = tmp_path / "secret.key"
+    key.write_bytes(Fernet.generate_key())
+    enc_dir = encrypt_ncnn_dir(model_dir, key)
+
+    plain = NcnnDetector(model_dir, imgsz=SIZE).detect(solid((0, 0, 255)))[0]
+    encrypted = NcnnDetector(enc_dir, key=key, imgsz=SIZE)
+    assert np.array_equal(encrypted.detect(solid((0, 0, 255)))[0], plain)
+    assert encrypted.names == NAMES
+
+def test_loading_encrypted_model_writes_nothing_to_disk(model_dir, tmp_path):
+    key = tmp_path / "secret.key"
+    key.write_bytes(Fernet.generate_key())
+    enc_dir = encrypt_ncnn_dir(model_dir, key)
+    before = sorted(p.name for p in enc_dir.iterdir())
+    NcnnDetector(enc_dir, key=key, imgsz=SIZE).detect(solid((0, 0, 255)))
+    assert sorted(p.name for p in enc_dir.iterdir()) == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        [model_dir.name, enc_dir.name, "secret.key"])
