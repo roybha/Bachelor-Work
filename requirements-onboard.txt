@@ -1,6 +1,7 @@
 numpy
 opencv-python-headless
 onnxruntime
+ncnn
 cryptography
 pytest
 pyyaml
