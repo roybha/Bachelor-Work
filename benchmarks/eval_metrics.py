@@ -120,6 +120,40 @@ def ap_per_class(tp, conf, pred_cls, target_cls):
             "p": p_curve[:, best], "r": r_curve[:, best], "f1": f1_curve[:, best],
             "conf_best": float(px[best])}
 
+def threshold_sweep(tp, conf, pred_cls, target_cls, thresholds):
+    """Як змінюються precision і recall, якщо приймати лише детекції з впевненістю не нижче порога.
+
+    Рахується для IoU 0.5 по всіх класах разом. Повертає список словників:
+    conf, tp, fp, fn, precision, recall, f1 (по одному на кожен поріг).
+    Правильність детекцій береться з початкового зіставлення (зроблено з порогом 0.001),
+    так само, як це робить ultralytics для кривих P/R/F1.
+    """
+    n_gt = len(target_cls)
+    rows = []
+    for t in thresholds:
+        keep = conf >= t
+        hits = int(tp[keep, 0].sum())
+        false_pos = int(keep.sum()) - hits
+        precision = hits / (hits + false_pos) if hits + false_pos else 1.0
+        recall = hits / n_gt if n_gt else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        rows.append({"conf": float(t), "tp": hits, "fp": false_pos, "fn": n_gt - hits,
+                     "precision": precision, "recall": recall, "f1": f1})
+    return rows
+
+
+def recommend_threshold(rows, min_precision=None):
+    """Вибирає поріг впевненості з результатів threshold_sweep.
+
+    Без обмеження це поріг з найбільшим F1. З min_precision це найнижчий поріг,
+    при якому precision не менша за задану (тобто з найбільшим recall за цієї умови).
+    Якщо жоден поріг не підходить, повертає None.
+    """
+    if min_precision is None:
+        return max(rows, key=lambda r: r["f1"]) if rows else None
+    ok = [r for r in rows if r["precision"] >= min_precision and r["tp"] > 0]
+    return min(ok, key=lambda r: r["conf"]) if ok else None
+
 class Accumulator:
     """Накопичує результати по зображеннях і рахує підсумкові метрики.
 

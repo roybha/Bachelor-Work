@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks.eval_dataset import iter_samples, list_images, load_data_yaml
-from benchmarks.eval_metrics import Accumulator
+from benchmarks.eval_metrics import Accumulator, recommend_threshold, threshold_sweep
 
 MAX_DET = 300                                    # скільки детекцій на зображення враховується (як в ultralytics)
 COLUMNS = ["model", "backend", "size_mb", "images", "objects", "map50", "map50_95",
@@ -96,6 +96,35 @@ def format_per_class(results, names):
     lines.append(f"{'об\'єктів у розмітці':<32} " + " ".join(f"{counts[c]:>10d}" for c in classes))
     return "\n".join(lines)
 
+def sweep_thresholds(start=0.05, stop=0.9, step=0.05):
+    """Список порогів впевненості для перебору: 0.05, 0.10, ..., 0.90."""
+    return [round(float(t), 4) for t in np.arange(start, stop + step / 2, step)]
+
+def format_sweep(name, rows, best, min_precision=None):
+    """Таблиця precision/recall/F1 за порогами для однієї моделі. Рядок рекомендованого порога позначено зірочкою."""
+    lines = [f"Поріг впевненості, {name}",
+             f"{'conf':>6} {'TP':>6} {'FP':>6} {'FN':>6} {'precision':>10} {'recall':>8} {'F1':>7}"]
+    for r in rows:
+        mark = "  *" if best is not None and r["conf"] == best["conf"] else ""
+        lines.append(f"{r['conf']:>6.2f} {r['tp']:>6d} {r['fp']:>6d} {r['fn']:>6d} "
+                     f"{r['precision']:>10.3f} {r['recall']:>8.3f} {r['f1']:>7.3f}{mark}")
+    if best is None:
+        lines.append(f"Жоден поріг не дає precision не нижче {min_precision}")
+    else:
+        rule = "найбільший F1" if min_precision is None else f"precision не нижче {min_precision}"
+        lines.append(f"* рекомендовано conf={best['conf']:.2f} ({rule})")
+    return "\n".join(lines)
+
+def save_sweep_csv(sweeps, path):
+    """sweeps: [(назва моделі, рядки threshold_sweep)]. Один файл для всіх моделей."""
+    fields = ["model", "conf", "tp", "fp", "fn", "precision", "recall", "f1"]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        for name, rows in sweeps:
+            for r in rows:
+                w.writerow({"model": name, **{k: round(r[k], 4) for k in fields[1:]}})
+
 def save_csv(rows, path):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
@@ -103,20 +132,24 @@ def save_csv(rows, path):
         w.writerows(rows)
 
 def run_evaluation(models, images, names, create, key=None, warmup=3):
-    """models: шляхи; create(path, key) створює детектор. Повертає (рядки, [(назва, метрики)])."""
-    rows, results, reference = [], [], None
+    """models: шляхи; create(path, key) створює детектор.
+
+    Повертає (рядки таблиці, [(назва, метрики)], [(назва, накопичені дані для перебору порогів)]).
+    """
+    rows, results, accs, reference = [], [], [], None
     for path in models:
         detector = create(path, key)
         backend = type(detector).__name__.replace("Detector", "").lower()
         first = next(iter_samples(images[:1], len(names)))[1]
         for _ in range(warmup):                  # перші запуски повільніші, їх не рахуємо
             detector.detect(first)
-        metrics, _, infer = evaluate(detector, iter_samples(images, len(names)), len(names))
+        metrics, acc, infer = evaluate(detector, iter_samples(images, len(names)), len(names))
         reference = reference or metrics
         name = Path(path).name
         rows.append(make_row(name, backend, model_size_mb(path), metrics, infer, reference))
         results.append((name, metrics))
-    return rows, results
+        accs.append((name, acc))
+    return rows, results, accs
 
 def main():
     from onboard.detectors.factory import create_detector
@@ -133,6 +166,11 @@ def main():
     ap.add_argument("--iou", type=float, default=0.7, help="поріг NMS")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default=None, help="зберегти таблицю в CSV")
+    ap.add_argument("--sweep", action="store_true",
+                    help="показати precision/recall/F1 за порогами впевненості й порекомендувати поріг")
+    ap.add_argument("--min-precision", type=float, default=None,
+                    help="з --sweep: вибрати найнижчий поріг із такою precision (замість найбільшого F1)")
+    ap.add_argument("--sweep-out", default=None, help="зберегти перебір порогів у CSV")
     a = ap.parse_args()
 
     data = load_data_yaml(a.data)
@@ -143,13 +181,24 @@ def main():
     def create(path, key):
         return create_detector(path, key, imgsz=a.imgsz, conf=a.conf, iou=a.iou, threads=a.threads)
 
-    rows, results = run_evaluation(a.models, images, data["names"], create, a.key)
+    rows, results, accs = run_evaluation(a.models, images, data["names"], create, a.key)
     print(format_table(rows))
     print()
     print(format_per_class(results, data["names"]))
     if a.out:
         save_csv(rows, a.out)
         print("Збережено:", a.out)
+    if a.sweep or a.sweep_out:
+        sweeps = []
+        for name, acc in accs:
+            tp, conf, pred_cls, target_cls = acc.arrays()
+            sweep = threshold_sweep(tp, conf, pred_cls, target_cls, sweep_thresholds())
+            sweeps.append((name, sweep))
+            print()
+            print(format_sweep(name, sweep, recommend_threshold(sweep, a.min_precision), a.min_precision))
+        if a.sweep_out:
+            save_sweep_csv(sweeps, a.sweep_out)
+            print("Збережено:", a.sweep_out)
 
 if __name__ == "__main__":
     main()
