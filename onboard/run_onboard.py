@@ -9,6 +9,7 @@
   python onboard/run_onboard.py --mode async --source clip2.mp4
   python onboard/run_onboard.py --mode sync --every 4 --no-video
   python onboard/run_onboard.py --mode async --no-compensate
+  python onboard/run_onboard.py --conf 0.4 --iou 0.5
 """
 
 import argparse
@@ -48,6 +49,8 @@ def parse_args(argv=None):
     parser.add_argument("--mode", choices=["sync", "async"])
     parser.add_argument("--every", type=int, help="detect_every_n для режиму sync")
     parser.add_argument("--threads", type=int, help="потоки ONNX Runtime")
+    parser.add_argument("--conf", type=float, help="мінімальна впевненість детекції (0..1)")
+    parser.add_argument("--iou", type=float, help="поріг NMS для видалення дубльованих рамок (0..1)")
     parser.add_argument("--max-frames", type=int)
     parser.add_argument("--out-dir")
     parser.add_argument("--no-csv", action="store_true")
@@ -68,6 +71,10 @@ def apply_overrides(cfg, args):
         cfg["model"]["key"] = args.key
     if args.threads is not None:
         cfg["model"]["threads"] = args.threads
+    if args.conf is not None:
+        cfg["model"]["conf"] = args.conf
+    if args.iou is not None:
+        cfg["model"]["iou"] = args.iou
     if args.source:
         cfg["source"]["path"] = args.source
     if args.max_frames is not None:

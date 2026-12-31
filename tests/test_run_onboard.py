@@ -1,5 +1,4 @@
 """Тести конфігурації, перевірки параметрів і запуску (з фальшивим детектором, без нейромережі)."""
-
 import csv
 import json
 import sys
@@ -52,6 +51,20 @@ def test_command_line_overrides_config_file():
     assert cfg["output"]["video"] is False
     assert cfg["source"]["path"] == "x.mp4"
     assert cfg["output"]["csv"] is True               # не вказано, лишилось з файлу
+
+def test_conf_and_iou_can_be_set_from_command_line():
+    cfg = load_config(ROOT / "configs" / "default.yaml")
+    cfg = apply_overrides(cfg, parse_args(["--conf", "0.4", "--iou", "0.5"]))
+    assert (cfg["model"]["conf"], cfg["model"]["iou"]) == (0.4, 0.5)
+    check_config(cfg, check_files=False)
+
+def test_conf_zero_is_kept_and_out_of_range_is_rejected():
+    cfg = load_config(ROOT / "configs" / "default.yaml")
+    cfg = apply_overrides(cfg, parse_args(["--conf", "0"]))
+    assert cfg["model"]["conf"] == 0
+    cfg = apply_overrides(cfg, parse_args(["--conf", "1.5"]))
+    with pytest.raises(ValueError, match="model.conf"):
+        check_config(cfg, check_files=False)
 
 def test_check_config_accepts_valid_files(tmp_path):
     check_config(config_for(tmp_path, mode="async"))
