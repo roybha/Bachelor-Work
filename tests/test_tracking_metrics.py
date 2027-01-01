@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from benchmarks.tracking_metrics import track_histories, track_stats
+from benchmarks.tracking_metrics import compare_with_reference, track_histories, track_stats
 
 def row(track_id, x=0.0, cls=0):
     return [track_id, x, 0, x + 10, 10, 0.9, cls]
@@ -54,3 +54,49 @@ def test_empty_input_and_empty_frames():
 
 def test_records_with_plain_empty_lists_are_accepted():
     assert track_stats([{"tracks": []}, {"tracks": np.zeros((0, 7))}])["unique_ids"] == 0
+
+# порівняння з еталоном
+def test_identical_runs_match_perfectly():
+    records = [record(row(1, x=10 * k), row(2, x=300)) for k in range(5)]
+    c = compare_with_reference(records, records)
+    assert c["frames"] == 5 and c["matched"] == 10
+    assert c["mean_iou"] == pytest.approx(1.0)
+    assert c["recall"] == 1.0 and c["precision"] == 1.0 and c["id_switches"] == 0
+
+def test_shifted_boxes_lower_iou_but_still_match():
+    ref = [record(row(1, x=0))]
+    test = [record(row(1, x=2))]                          # рамки 10 px завширшки, зсув 2 px: IoU = 8/12
+    c = compare_with_reference(ref, test)
+    assert c["mean_iou"] == pytest.approx(8 / 12, abs=1e-3)
+    assert c["recall"] == 1.0
+
+def test_missing_and_extra_tracks_change_recall_and_precision():
+    ref = [record(row(1, x=0), row(2, x=300))]
+    test = [record(row(1, x=0), row(9, x=600))]           # об'єкт 2 пропущено, об'єкт 9 зайвий
+    c = compare_with_reference(ref, test)
+    assert c["matched"] == 1 and c["recall"] == 0.5 and c["precision"] == 0.5
+
+def test_class_must_match():
+    ref = [record(row(1, cls=0))]
+    test = [record(row(1, cls=2))]
+    assert compare_with_reference(ref, test)["matched"] == 0
+
+def test_id_switch_is_counted_once_per_change():
+    # той самий об'єкт еталона (ID 1): досліджуваний запуск спершу називає його 5, потім 6
+    ref = [record(row(1)) for _ in range(6)]
+    test = [record(row(5)) for _ in range(3)] + [record(row(6)) for _ in range(3)]
+    assert compare_with_reference(ref, test)["id_switches"] == 1
+
+def test_switch_is_counted_after_a_gap_too():
+    ref = [record(row(1)) for _ in range(3)]
+    test = [record(row(5)), record(), record(row(6))]
+    assert compare_with_reference(ref, test)["id_switches"] == 1
+
+def test_different_lengths_use_common_part():
+    ref = [record(row(1)) for _ in range(5)]
+    test = [record(row(1)) for _ in range(3)]
+    assert compare_with_reference(ref, test)["frames"] == 3
+
+def test_no_tracks_gives_nan_ratios():
+    c = compare_with_reference([record()], [record()])
+    assert np.isnan(c["recall"]) and np.isnan(c["mean_iou"]) and c["id_switches"] == 0
