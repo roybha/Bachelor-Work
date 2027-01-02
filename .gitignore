@@ -9,10 +9,13 @@ secret.key
 weights/**/*.bin
 weights/**/*.param
 *_ncnn_model/
+*_ncnn_model_enc/
+clips/
 *.mp4
 outputs/
 output/
 results*.csv
+test.jpg
 
 # C++ BUILD FILES
 build/
